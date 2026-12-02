@@ -18,39 +18,37 @@ def _():
     sys.path.insert(0, str(ROOT))
 
     import forecasting as fc
+    import storage
 
-    return ROOT, fc, mo, np, pd, plt
+    return fc, mo, pd, plt, storage
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        """
-# ILI cases: zero-shot forecasts with Timestral, TimesFM 3.0 and TabPFN-TS
+    mo.md("""
+    # ILI cases: zero-shot forecasts with Timestral, TimesFM 3.0 and TabPFN-TS
 
-Univariate, zero-shot forecasts of weekly COVID, flu and RSV case counts (San Diego).
-TabPFN-TS runs the local TabPFN-3.5 weights and needs `TABPFN_TOKEN` (environment or `.env`).
-Each model is scored on a rolling-origin backtest over the history against naive and
-seasonal-naive baselines. The models forecast one month ahead (four weeks), which extends
-the three weeks of the original forecast by one week, and the forecasts are overlaid on it.
-The original forecast covers a single origin, so it is compared visually rather than scored.
-"""
-    )
+    Univariate, zero-shot forecasts of weekly COVID, flu and RSV case counts (San Diego).
+    TabPFN-TS runs the local TabPFN-3.5 weights and needs `TABPFN_TOKEN` (environment or `.env`).
+    Each model is scored on a rolling-origin backtest over the history against naive and
+    seasonal-naive baselines. The models forecast one month ahead (four weeks), which extends
+    the three weeks of the original forecast by one week, and the forecasts are overlaid on it.
+    The original forecast covers a single origin, so it is compared visually rather than scored.
+    """)
     return
 
 
 @app.cell
-def _(ROOT, pd):
-    DATA = ROOT / "data" / "ili_cases"
+def _(pd, storage):
     DISEASES = ["COVID", "FLU", "RSV"]
 
     history = {}
     original = {}
     for _disease in DISEASES:
-        _inp = pd.read_csv(DATA / "input" / f"{_disease}.csv", parse_dates=["date_week_end"])
-        history[_disease] = _inp.set_index("date_week_end")["Cases"].astype(float)
-        original[_disease] = pd.read_csv(
-            DATA / "forecast_original" / f"{_disease}_case_reports.csv", parse_dates=["epiweek_end"]
+        _inp = storage.read_csv(f"{storage.ILI_INPUT}/{_disease}.csv", parse_dates=["epiweek_end"])
+        history[_disease] = _inp.set_index("epiweek_end")["cases"].astype(float)
+        original[_disease] = storage.read_csv(
+            f"{storage.ILI_ORIGINAL}/{_disease}_case_reports.csv", parse_dates=["epiweek_end"]
         )
 
     original_weeks = {
@@ -82,7 +80,7 @@ def _(fc):
 
 
 @app.cell
-def _(DISEASES, ROOT, fc, history, horizon, predictors):
+def _(DISEASES, fc, history, horizon, predictors, storage):
     backtest_table = fc.backtest(
         {_disease: history[_disease].to_numpy() for _disease in DISEASES},
         horizon=horizon,
@@ -92,13 +90,13 @@ def _(DISEASES, ROOT, fc, history, horizon, predictors):
         weeks={_disease: history[_disease].index for _disease in DISEASES},
     )
     backtest_summary = fc.summarise(backtest_table)
-    backtest_table.to_csv(ROOT / "data" / "ili_cases" / "forecast_tabular" / "backtest_windows.csv", index=False)
+    storage.write_csv(backtest_table, f"{storage.ILI_OUTPUT}/backtest_windows.csv", index=False)
     backtest_summary
     return
 
 
 @app.cell
-def _(DISEASES, ROOT, future_weeks, fc, history, horizon, pd, predictors):
+def _(DISEASES, fc, future_weeks, history, horizon, pd, predictors, storage):
     arrays = [history[_disease].to_numpy() for _disease in DISEASES]
     week_labels = [_week.strftime("%Y-%m-%d") for _week in future_weeks["COVID"]]
 
@@ -122,7 +120,7 @@ def _(DISEASES, ROOT, future_weeks, fc, history, horizon, pd, predictors):
                 forecast_rows.append(_row)
 
     forecast_table = pd.DataFrame(forecast_rows)
-    forecast_table.to_csv(ROOT / "data" / "ili_cases" / "forecast_tabular" / "ili_cases_forecast.csv", index=False)
+    storage.write_csv(forecast_table, f"{storage.ILI_OUTPUT}/ili_cases_forecast.csv", index=False)
     forecast_table
     return (forecast_table,)
 

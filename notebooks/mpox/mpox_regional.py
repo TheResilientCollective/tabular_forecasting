@@ -111,7 +111,7 @@ def _(fc, pd, predictors, rv, series):
         _table.insert(1, "horizon", _horizon)
         _tables.append(_table)
     backtest_table = pd.concat(_tables, ignore_index=True)
-    backtest_table.to_csv(rv.MPOX_DIR / "forecast_tabular" / "regional_backtest_windows.csv", index=False)
+    rv.storage.write_csv(backtest_table, f"{rv.storage.MPOX_OUTPUT}/regional_backtest_windows.csv", index=False)
     rv.mpox_regional_summary(backtest_table)
     return (backtest_table,)
 
@@ -150,9 +150,9 @@ def _(fc, held_out, horizons, original, pd, predictors, rv, series, target_week)
             _rows.append(_row)
 
     forecast_table = pd.DataFrame(_rows)
-    forecast_table.to_csv(rv.MPOX_DIR / "forecast_tabular" / "regional_forecast.csv", index=False)
+    rv.storage.write_csv(forecast_table, f"{rv.storage.MPOX_OUTPUT}/regional_forecast.csv", index=False)
     forecast_path = pd.DataFrame(_path_rows)
-    forecast_path.to_csv(rv.MPOX_DIR / "forecast_tabular" / "regional_forecast_path.csv", index=False)
+    rv.storage.write_csv(forecast_path, f"{rv.storage.MPOX_OUTPUT}/regional_forecast_path.csv", index=False)
     forecast_table
     return forecast_path, forecast_table
 

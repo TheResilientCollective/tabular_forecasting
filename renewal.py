@@ -143,3 +143,26 @@ def grid_maximise(objective: Callable[[np.ndarray], float], points: int = 61) ->
             if value > best_value:
                 best_x, best_value = np.array([a, b]), value
     return best_x, best_value
+
+
+def refine_maximise(objective: Callable[[np.ndarray], float], starts: list[np.ndarray]) -> tuple[np.ndarray, float]:
+    from scipy.optimize import minimize
+
+    best_x, best_value = None, -np.inf
+    for start in starts:
+        start = np.clip(np.asarray(start, dtype=float), 0.0, 1.0)
+        start_value = objective(start)
+        if start_value > best_value:
+            best_x, best_value = start, start_value
+        result = minimize(
+            lambda unit: -objective(np.clip(unit, 0.0, 1.0)),
+            start,
+            method="Nelder-Mead",
+            bounds=[(0.0, 1.0), (0.0, 1.0)],
+            options={"xatol": 1e-5, "fatol": 1e-8, "maxfev": 500},
+        )
+        candidate = np.clip(result.x, 0.0, 1.0)
+        candidate_value = objective(candidate)
+        if candidate_value > best_value:
+            best_x, best_value = candidate, candidate_value
+    return best_x, best_value

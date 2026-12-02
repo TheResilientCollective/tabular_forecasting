@@ -59,7 +59,7 @@ def _(mo):
 @app.cell
 def _(pd, rn, rv):
     DISEASES = ["COVID", "FLU", "RSV"]
-    OUT = rv.ILI_DIR / "forecast_tabular"
+    OUT = rv.storage.ILI_OUTPUT
     HORIZON = 4
     FIT_WEEKS = 8
 
@@ -69,7 +69,7 @@ def _(pd, rn, rv):
     rt_estimate = pd.concat(
         [_frame.assign(disease=_disease) for _disease, _frame in estimates.items()], ignore_index=True
     )
-    rt_estimate.to_csv(OUT / "rt_estimate.csv", index=False)
+    rv.storage.write_csv(rt_estimate, f"{OUT}/rt_estimate.csv", index=False)
     rt_estimate.groupby("disease").tail(4)
     return DISEASES, FIT_WEEKS, HORIZON, OUT, estimates, history, intervals
 
@@ -93,7 +93,7 @@ def _(DISEASES, HORIZON, OUT, estimates, fc, pd, predictors):
         min_context=52,
         weeks={_disease: pd.DatetimeIndex(estimates[_disease]["week"]) for _disease in DISEASES},
     )
-    rt_backtest.to_csv(OUT / "rt_backtest_windows.csv", index=False)
+    rv.storage.write_csv(rt_backtest, f"{OUT}/rt_backtest_windows.csv", index=False)
     rt_backtest.groupby(["series", "model"]).agg(
         mae=("mae", "mean"),
         mase=("mase", "mean"),
@@ -120,7 +120,7 @@ def _(DISEASES, HORIZON, OUT, estimates, fc, pd, predictors):
             _table.insert(0, "disease", _disease)
             _frames.append(_table)
     rt_forecast = pd.concat(_frames, ignore_index=True)
-    rt_forecast.to_csv(OUT / "rt_forecast.csv", index=False)
+    rv.storage.write_csv(rt_forecast, f"{OUT}/rt_forecast.csv", index=False)
     rt_forecast[rt_forecast["model"] == "tabpfn_ts"]
     return (rt_forecast,)
 
@@ -152,12 +152,19 @@ def _(DISEASES, FIT_WEEKS, OUT, estimates, fc, history, intervals, pd, rn):
         _objective = rn.renewal_objective(history[_disease].to_numpy(), intervals[_disease], FIT_WEEKS)
         _trace = rn.bo_maximise(_objective, n_init=8, n_iter=40, seed=0)
         _best = _trace.loc[_trace["objective"].idxmax()]
-        _level, _trend = rn.scale_params(_best[["x0", "x1"]].to_numpy())
+        _bo_x = _best[["x0", "x1"]].to_numpy(dtype=float)
+        _level, _trend = rn.scale_params(_bo_x)
         _grid_x, _grid_value = rn.grid_maximise(_objective)
         _grid_level, _grid_trend = rn.scale_params(_grid_x)
+        _fit_x, _fit_value = rn.refine_maximise(_objective, [_bo_x, _grid_x])
+        _fit_level, _fit_trend = rn.scale_params(_fit_x)
         _rows.append(
             {
                 "disease": _disease,
+                "fit_level": _fit_level,
+                "fit_trend": _fit_trend,
+                "fit_rt_last_week": float(rn.rt_path(_fit_level, _fit_trend, FIT_WEEKS)[-1]),
+                "fit_objective": float(_fit_value),
                 "bo_level": _level,
                 "bo_trend": _trend,
                 "bo_rt_last_week": float(rn.rt_path(_level, _trend, FIT_WEEKS)[-1]),
@@ -171,7 +178,7 @@ def _(DISEASES, FIT_WEEKS, OUT, estimates, fc, history, intervals, pd, rn):
             }
         )
     renewal_fit = pd.DataFrame(_rows)
-    renewal_fit.to_csv(OUT / "rt_renewal_fit.csv", index=False)
+    rv.storage.write_csv(renewal_fit, f"{OUT}/rt_renewal_fit.csv", index=False)
     renewal_fit
     return (renewal_fit,)
 
@@ -182,8 +189,8 @@ def _(FIT_WEEKS, HORIZON, OUT, history, intervals, np, pd, renewal_fit, rn):
     for _fit in renewal_fit.itertuples():
         _weekly = history[_fit.disease]
         _daily = rn.daily_incidence(_weekly.to_numpy())
-        _trend_rt = rn.rt_path(_fit.bo_level, _fit.bo_trend, FIT_WEEKS, HORIZON)[FIT_WEEKS:]
-        _held_rt = np.repeat(_fit.bo_rt_last_week, HORIZON)
+        _trend_rt = rn.rt_path(_fit.fit_level, _fit.fit_trend, FIT_WEEKS, HORIZON)[FIT_WEEKS:]
+        _held_rt = np.repeat(_fit.fit_rt_last_week, HORIZON)
         _frames.append(
             pd.DataFrame(
                 {
@@ -197,7 +204,7 @@ def _(FIT_WEEKS, HORIZON, OUT, history, intervals, np, pd, renewal_fit, rn):
             )
         )
     renewal_projection = pd.concat(_frames, ignore_index=True)
-    renewal_projection.to_csv(OUT / "rt_renewal_projection.csv", index=False)
+    rv.storage.write_csv(renewal_projection, f"{OUT}/rt_renewal_projection.csv", index=False)
     renewal_projection
     return (renewal_projection,)
 
@@ -212,13 +219,13 @@ def _(FIT_WEEKS, history, intervals, plt, renewal_fit, renewal_projection, rn):
         _fitted = rn.simulate_weekly(
             rn.daily_incidence(_weekly.to_numpy()[:-FIT_WEEKS]),
             intervals[_fit.disease],
-            rn.rt_path(_fit.bo_level, _fit.bo_trend, FIT_WEEKS),
+            rn.rt_path(_fit.fit_level, _fit.fit_trend, FIT_WEEKS),
         )
-        _ax.plot(_weekly.index[-FIT_WEEKS:], _fitted, color="tab:purple", label="renewal fit (BO)")
+        _ax.plot(_weekly.index[-FIT_WEEKS:], _fitted, color="tab:purple", label="renewal fit (BO + local refinement)")
         _rows = renewal_projection[renewal_projection["disease"] == _fit.disease]
         _ax.plot(_rows["week"], _rows["cases_trend_continued"], color="tab:purple", linestyle="--", label="projection, trend continued")
         _ax.plot(_rows["week"], _rows["cases_rt_held"], color="tab:purple", linestyle=":", label="projection, Rt held")
-        _ax.set_title(f"{_fit.disease}: renewal fit, Rt last week {_fit.bo_rt_last_week:.2f}")
+        _ax.set_title(f"{_fit.disease}: renewal fit, Rt last week {_fit.fit_rt_last_week:.2f}")
         _ax.set_ylabel("cases")
         _ax.legend(loc="upper left", fontsize=8)
     fit_fig.tight_layout()

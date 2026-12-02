@@ -18,8 +18,9 @@ def _():
     sys.path.insert(0, str(ROOT))
 
     import forecasting as fc
+    import storage
 
-    return ROOT, fc, mo, np, pd, plt
+    return fc, mo, np, pd, plt, storage
 
 
 @app.cell
@@ -45,14 +46,13 @@ The seasonal-naive baseline is left out, because it falls back to naive on a ser
 
 
 @app.cell
-def _(ROOT, pd):
-    DATA = ROOT / "data" / "ili_cases"
+def _(pd, storage):
     DISEASES = ["COVID", "FLU", "RSV"]
 
     history = {}
     original = {}
     for _disease in DISEASES:
-        _hosp = pd.read_csv(DATA / "forecast_original" / f"{_disease}_hosp_reports.csv", parse_dates=["date"])
+        _hosp = storage.read_csv(f"{storage.ILI_ORIGINAL}/{_disease}_hosp_reports.csv", parse_dates=["date"])
         _observed = _hosp[_hosp["Observations"].notna()]
         history[_disease] = _observed.set_index("date")["Observations"].astype(float)
         original[_disease] = _hosp
@@ -68,7 +68,7 @@ def _(ROOT, pd):
         for _disease in DISEASES
     }
     assert all(_weeks[:len(original_weeks[_disease])] == original_weeks[_disease] for _disease, _weeks in future_weeks.items())
-    return DATA, DISEASES, future_weeks, history, horizon, last_week, original
+    return DISEASES, future_weeks, history, horizon, last_week, original
 
 
 @app.cell
@@ -85,7 +85,7 @@ def _(fc):
 
 
 @app.cell
-def _(DISEASES, ROOT, fc, history, horizon, predictors):
+def _(DISEASES, fc, history, horizon, predictors, storage):
     backtest_table = fc.backtest(
         {_disease: history[_disease].to_numpy() for _disease in DISEASES},
         horizon=horizon,
@@ -95,13 +95,13 @@ def _(DISEASES, ROOT, fc, history, horizon, predictors):
         weeks={_disease: history[_disease].index for _disease in DISEASES},
     )
     backtest_summary = fc.summarise(backtest_table)
-    backtest_table.to_csv(ROOT / "data" / "ili_cases" / "forecast_tabular" / "hosp_backtest_windows.csv", index=False)
+    storage.write_csv(backtest_table, f"{storage.ILI_OUTPUT}/hosp_backtest_windows.csv", index=False)
     backtest_summary
     return
 
 
 @app.cell
-def _(DISEASES, ROOT, future_weeks, fc, history, horizon, last_week, pd, predictors):
+def _(DISEASES, future_weeks, fc, history, horizon, last_week, pd, predictors, storage):
     arrays = [history[_disease].to_numpy() for _disease in DISEASES]
     ends = [last_week[_disease] for _disease in DISEASES]
 
@@ -125,7 +125,7 @@ def _(DISEASES, ROOT, future_weeks, fc, history, horizon, last_week, pd, predict
                 forecast_rows.append(_row)
 
     forecast_table = pd.DataFrame(forecast_rows)
-    forecast_table.to_csv(ROOT / "data" / "ili_cases" / "forecast_tabular" / "ili_hosp_forecast.csv", index=False)
+    storage.write_csv(forecast_table, f"{storage.ILI_OUTPUT}/ili_hosp_forecast.csv", index=False)
     forecast_table
     return (forecast_table,)
 

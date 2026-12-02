@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent
-ILI_DIR = ROOT / "data" / "ili_cases"
-MPOX_DIR = ROOT / "data" / "mpox"
+import storage
+
 ILI_RUN = "notebooks/ili_case/ili_cases.py"
+POSITIVITY_RUN = "notebooks/ili_positivity/ili_positivity.py"
 RT_RUN = "notebooks/ili_case/rt_ili.py"
 HOSP_RUN = "notebooks/ili_case/ili_hosp.py"
 MPOX_RUN = "notebooks/mpox/mpox.py"
@@ -15,30 +13,24 @@ MODELS = ["timestral", "timesfm", "tabpfn_ts", "naive", "seasonal_naive"]
 FOUNDATION_COLORS = [("timestral", "tab:blue"), ("timesfm", "tab:orange"), ("tabpfn_ts", "tab:green")]
 
 
-def require(path: Path, run_notebook: str) -> Path:
-    if not path.exists():
-        raise FileNotFoundError(f"{path.relative_to(ROOT)} is missing; run {run_notebook} to generate it")
-    return path
-
-
 def ili_backtest() -> pd.DataFrame:
-    return pd.read_csv(require(ILI_DIR / "forecast_tabular" / "backtest_windows.csv", ILI_RUN))
+    return storage.read_csv(f"{storage.ILI_OUTPUT}/backtest_windows.csv", ILI_RUN)
 
 
 def ili_forecast() -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_tabular" / "ili_cases_forecast.csv", ILI_RUN)
-    return pd.read_csv(path, parse_dates=["week_end"])
+    path = f"{storage.ILI_OUTPUT}/ili_cases_forecast.csv"
+    return storage.read_csv(path, ILI_RUN, parse_dates=["week_end"])
 
 
 def ili_history(disease: str) -> pd.Series:
-    path = require(ILI_DIR / "input" / f"{disease}.csv", ILI_RUN)
-    frame = pd.read_csv(path, parse_dates=["date_week_end"])
-    return frame.set_index("date_week_end")["Cases"].astype(float)
+    path = f"{storage.ILI_INPUT}/{disease}.csv"
+    frame = storage.read_csv(path, ILI_RUN, parse_dates=["epiweek_end"])
+    return frame.set_index("epiweek_end")["cases"].astype(float)
 
 
 def ili_original(disease: str) -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_original" / f"{disease}_case_reports.csv", ILI_RUN)
-    frame = pd.read_csv(path, parse_dates=["epiweek_end"])
+    path = f"{storage.ILI_ORIGINAL}/{disease}_case_reports.csv"
+    frame = storage.read_csv(path, ILI_RUN, parse_dates=["epiweek_end"])
     return frame[frame["Type"] == "forecast"]
 
 
@@ -58,46 +50,65 @@ def ili_summary(windows: pd.DataFrame) -> pd.DataFrame:
 
 
 def hosp_history(disease: str) -> pd.Series:
-    path = require(ILI_DIR / "forecast_original" / f"{disease}_hosp_reports.csv", ILI_RUN)
-    frame = pd.read_csv(path, parse_dates=["date"])
+    path = f"{storage.ILI_ORIGINAL}/{disease}_hosp_reports.csv"
+    frame = storage.read_csv(path, ILI_RUN, parse_dates=["date"])
     observed = frame[frame["Observations"].notna()]
     return observed.set_index("date")["Observations"].astype(float)
 
 
 def hosp_original(disease: str) -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_original" / f"{disease}_hosp_reports.csv", ILI_RUN)
-    frame = pd.read_csv(path, parse_dates=["date"])
+    path = f"{storage.ILI_ORIGINAL}/{disease}_hosp_reports.csv"
+    frame = storage.read_csv(path, ILI_RUN, parse_dates=["date"])
     frame = frame[frame["type"] == "forecast"]
     return frame.rename(columns={"date": "epiweek_end", "median": "Median", "lower_90": "Lower90", "upper_90": "Upper90"})
 
 
 def hosp_forecast(disease: str) -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_tabular" / "ili_hosp_forecast.csv", HOSP_RUN)
-    frame = pd.read_csv(path, parse_dates=["week_end"])
+    path = f"{storage.ILI_OUTPUT}/ili_hosp_forecast.csv"
+    frame = storage.read_csv(path, HOSP_RUN, parse_dates=["week_end"])
     return frame[frame["disease"] == disease].reset_index(drop=True)
 
 
 def hosp_backtest(disease: str) -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_tabular" / "hosp_backtest_windows.csv", HOSP_RUN)
-    frame = pd.read_csv(path)
+    path = f"{storage.ILI_OUTPUT}/hosp_backtest_windows.csv"
+    frame = storage.read_csv(path, HOSP_RUN)
+    return frame[frame["series"] == disease].reset_index(drop=True)
+
+
+def positivity_history(disease: str) -> pd.Series:
+    path = f"{storage.POSITIVITY_INPUT}/{disease}_testing.csv"
+    frame = storage.read_csv(path, POSITIVITY_RUN, parse_dates=["date"])
+    tests = frame[frame["metric"] == "tests"].sort_values("date")
+    return tests.set_index("date")["rate"].astype(float)
+
+
+def positivity_forecast(disease: str) -> pd.DataFrame:
+    path = f"{storage.POSITIVITY_OUTPUT}/positivity_forecast.csv"
+    frame = storage.read_csv(path, POSITIVITY_RUN, parse_dates=["week_end"])
+    return frame[frame["disease"] == disease].reset_index(drop=True)
+
+
+def positivity_backtest(disease: str) -> pd.DataFrame:
+    path = f"{storage.POSITIVITY_OUTPUT}/positivity_backtest_windows.csv"
+    frame = storage.read_csv(path, POSITIVITY_RUN)
     return frame[frame["series"] == disease].reset_index(drop=True)
 
 
 def rt_estimate(disease: str) -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_tabular" / "rt_estimate.csv", RT_RUN)
-    frame = pd.read_csv(path, parse_dates=["week"])
+    path = f"{storage.ILI_OUTPUT}/rt_estimate.csv"
+    frame = storage.read_csv(path, RT_RUN, parse_dates=["week"])
     return frame[frame["disease"] == disease].reset_index(drop=True)
 
 
 def rt_forecast(disease: str) -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_tabular" / "rt_forecast.csv", RT_RUN)
-    frame = pd.read_csv(path, parse_dates=["week"])
+    path = f"{storage.ILI_OUTPUT}/rt_forecast.csv"
+    frame = storage.read_csv(path, RT_RUN, parse_dates=["week"])
     return frame[frame["disease"] == disease].reset_index(drop=True)
 
 
 def rt_backtest(disease: str) -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_tabular" / "rt_backtest_windows.csv", RT_RUN)
-    frame = pd.read_csv(path)
+    path = f"{storage.ILI_OUTPUT}/rt_backtest_windows.csv"
+    frame = storage.read_csv(path, RT_RUN)
     return frame[frame["series"] == disease].reset_index(drop=True)
 
 
@@ -117,44 +128,39 @@ def rt_summary(windows: pd.DataFrame) -> pd.DataFrame:
 
 
 def rt_renewal_fit(disease: str) -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_tabular" / "rt_renewal_fit.csv", RT_RUN)
-    frame = pd.read_csv(path)
+    path = f"{storage.ILI_OUTPUT}/rt_renewal_fit.csv"
+    frame = storage.read_csv(path, RT_RUN)
     return frame[frame["disease"] == disease].reset_index(drop=True)
 
 
 def rt_renewal_projection(disease: str) -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_tabular" / "rt_renewal_projection.csv", RT_RUN)
-    frame = pd.read_csv(path, parse_dates=["week"])
+    path = f"{storage.ILI_OUTPUT}/rt_renewal_projection.csv"
+    frame = storage.read_csv(path, RT_RUN, parse_dates=["week"])
     return frame[frame["disease"] == disease].reset_index(drop=True)
 
 
 def rt_original(disease: str) -> pd.DataFrame:
-    path = require(ILI_DIR / "forecast_original" / f"{disease}_case_Rt.csv", ILI_RUN)
-    frame = pd.read_csv(path, parse_dates=["date"])
+    path = f"{storage.ILI_ORIGINAL}/{disease}_case_Rt.csv"
+    frame = storage.read_csv(path, ILI_RUN, parse_dates=["date"])
     return frame[frame["variable"] == "R"].reset_index(drop=True)
 
 
 def mpox_backtest() -> pd.DataFrame:
-    return pd.read_csv(require(MPOX_DIR / "forecast_tabular" / "backtest_windows.csv", MPOX_RUN))
+    return storage.read_csv(f"{storage.MPOX_OUTPUT}/backtest_windows.csv", MPOX_RUN)
 
 
 def mpox_forecast() -> pd.DataFrame:
-    path = require(MPOX_DIR / "forecast_tabular" / "mpox_forecast.csv", MPOX_RUN)
-    return pd.read_csv(path, parse_dates=["last_observed_week", "target_week"])
+    path = f"{storage.MPOX_OUTPUT}/mpox_forecast.csv"
+    return storage.read_csv(path, MPOX_RUN, parse_dates=["last_observed_week", "target_week"])
 
 
 def mpox_comparison() -> pd.DataFrame:
-    path = require(MPOX_DIR / "forecast_tabular" / "mpox_vs_original.csv", MPOX_RUN)
-    return pd.read_csv(path, index_col="jurisdiction")
+    path = f"{storage.MPOX_OUTPUT}/mpox_vs_original.csv"
+    return storage.read_csv(path, MPOX_RUN, index_col="jurisdiction")
 
 
 def mpox_history() -> pd.DataFrame:
-    path = require(MPOX_DIR / "input" / "mpox_aggregated_geo.csv", MPOX_RUN)
-    return pd.read_csv(
-        path,
-        usecols=["Jurisdiction", "date_week_start", "Cases"],
-        parse_dates=["date_week_start"],
-    )
+    return storage.read_mpox_history()[["Jurisdiction", "date_week_start", "Cases"]]
 
 
 def mpox_summary(windows: pd.DataFrame) -> pd.DataFrame:
@@ -323,8 +329,8 @@ ORIGINAL_METHODS = ["NAIVE", "AR_LASSO", "VAR_LASSO"]
 
 
 def mpox_case_reports() -> pd.DataFrame:
-    path = require(MPOX_DIR / "forecast_original" / "mpox_case_reports.csv", MPOX_REGIONAL_RUN)
-    return pd.read_csv(path, parse_dates=["epiweek_start"])
+    path = f"{storage.MPOX_ORIGINAL}/mpox_case_reports.csv"
+    return storage.read_csv(path, MPOX_REGIONAL_RUN, parse_dates=["epiweek_start"])
 
 
 def mpox_regional_history() -> pd.DataFrame:
@@ -339,13 +345,13 @@ def mpox_original_forecast() -> pd.DataFrame:
 
 
 def mpox_regional_backtest() -> pd.DataFrame:
-    path = require(MPOX_DIR / "forecast_tabular" / "regional_backtest_windows.csv", MPOX_REGIONAL_RUN)
-    return pd.read_csv(path)
+    path = f"{storage.MPOX_OUTPUT}/regional_backtest_windows.csv"
+    return storage.read_csv(path, MPOX_REGIONAL_RUN)
 
 
 def mpox_regional_forecast() -> pd.DataFrame:
-    path = require(MPOX_DIR / "forecast_tabular" / "regional_forecast.csv", MPOX_REGIONAL_RUN)
-    return pd.read_csv(path, parse_dates=["last_context_week", "target_week"])
+    path = f"{storage.MPOX_OUTPUT}/regional_forecast.csv"
+    return storage.read_csv(path, MPOX_REGIONAL_RUN, parse_dates=["last_context_week", "target_week"])
 
 
 def mpox_regional_summary(windows: pd.DataFrame) -> pd.DataFrame:
@@ -408,17 +414,17 @@ def plot_mpox_region(ax, region: str, history: pd.Series, rows: pd.DataFrame, we
 
 
 def mpox_backtest_4w() -> pd.DataFrame:
-    return pd.read_csv(require(MPOX_DIR / "forecast_tabular" / "backtest_windows_4w.csv", MPOX_RUN))
+    return storage.read_csv(f"{storage.MPOX_OUTPUT}/backtest_windows_4w.csv", MPOX_RUN)
 
 
 def mpox_forecast_path() -> pd.DataFrame:
-    path = require(MPOX_DIR / "forecast_tabular" / "mpox_forecast_path.csv", MPOX_RUN)
-    return pd.read_csv(path, parse_dates=["week"])
+    path = f"{storage.MPOX_OUTPUT}/mpox_forecast_path.csv"
+    return storage.read_csv(path, MPOX_RUN, parse_dates=["week"])
 
 
 def mpox_regional_forecast_path() -> pd.DataFrame:
-    path = require(MPOX_DIR / "forecast_tabular" / "regional_forecast_path.csv", MPOX_REGIONAL_RUN)
-    return pd.read_csv(path, parse_dates=["week"])
+    path = f"{storage.MPOX_OUTPUT}/regional_forecast_path.csv"
+    return storage.read_csv(path, MPOX_REGIONAL_RUN, parse_dates=["week"])
 
 
 def plot_mpox_path(

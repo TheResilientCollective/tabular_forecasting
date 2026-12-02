@@ -19,8 +19,9 @@ def _():
 
     import forecasting as fc
     import review as rv
+    import storage
 
-    return ROOT, fc, mo, pd, plt, rv
+    return fc, mo, pd, plt, rv, storage
 
 
 @app.cell
@@ -50,14 +51,9 @@ def _(mo):
 
 
 @app.cell
-def _(ROOT, pd):
-    MPOX = ROOT / "data" / "mpox"
-    history_raw = pd.read_csv(
-        MPOX / "input" / "mpox_aggregated_geo.csv",
-        usecols=["Jurisdiction", "date_week_start", "Cases", "Week_Type"],
-        parse_dates=["date_week_start"],
-    )
-    original = pd.read_csv(MPOX / "forecast_original" / "mpox_case_reports.csv", parse_dates=["epiweek_start"])
+def _(pd, storage):
+    history_raw = storage.read_mpox_history()
+    original = storage.read_csv(f"{storage.MPOX_ORIGINAL}/mpox_case_reports.csv", parse_dates=["epiweek_start"])
     target_week = original.loc[original["type"] == "forecast", "epiweek_start"].max()
 
     series = {}
@@ -89,7 +85,7 @@ def _(fc):
 
 
 @app.cell
-def _(ROOT, fc, horizons, pd, predictors, series):
+def _(fc, horizons, pd, predictors, series, storage):
     _tables = []
     for _horizon in sorted(set(horizons.values())):
         _names = [_name for _name, _h in horizons.items() if _h == _horizon]
@@ -113,13 +109,13 @@ def _(ROOT, fc, horizons, pd, predictors, series):
         coverage_90=("coverage_90", "mean"),
         windows=("mae", "size"),
     ).sort_values("mae")
-    backtest_table.to_csv(ROOT / "data" / "mpox" / "forecast_tabular" / "backtest_windows.csv", index=False)
+    storage.write_csv(backtest_table, f"{storage.MPOX_OUTPUT}/backtest_windows.csv", index=False)
     backtest_summary
     return
 
 
 @app.cell
-def _(EXTRA_WEEKS, ROOT, fc, predictors, rv, series):
+def _(EXTRA_WEEKS, fc, predictors, rv, series, storage):
     backtest_month = fc.backtest(
         {_name: _values.to_numpy() for _name, _values in series.items()},
         horizon=1 + EXTRA_WEEKS,
@@ -128,13 +124,13 @@ def _(EXTRA_WEEKS, ROOT, fc, predictors, rv, series):
         min_context=52,
         weeks={_name: _values.index for _name, _values in series.items()},
     )
-    backtest_month.to_csv(ROOT / "data" / "mpox" / "forecast_tabular" / "backtest_windows_4w.csv", index=False)
+    storage.write_csv(backtest_month, f"{storage.MPOX_OUTPUT}/backtest_windows_4w.csv", index=False)
     rv.mpox_summary(backtest_month)
     return
 
 
 @app.cell
-def _(EXTRA_WEEKS, ROOT, fc, horizons, pd, predictors, series, target_week):
+def _(EXTRA_WEEKS, fc, horizons, pd, predictors, series, storage, target_week):
     _rows = []
     _path_rows = []
     for _horizon in sorted(set(horizons.values())):
@@ -166,9 +162,9 @@ def _(EXTRA_WEEKS, ROOT, fc, horizons, pd, predictors, series, target_week):
                 _rows.append(_row)
 
     forecast_table = pd.DataFrame(_rows)
-    forecast_table.to_csv(ROOT / "data" / "mpox" / "forecast_tabular" / "mpox_forecast.csv", index=False)
+    storage.write_csv(forecast_table, f"{storage.MPOX_OUTPUT}/mpox_forecast.csv", index=False)
     forecast_path = pd.DataFrame(_path_rows)
-    forecast_path.to_csv(ROOT / "data" / "mpox" / "forecast_tabular" / "mpox_forecast_path.csv", index=False)
+    storage.write_csv(forecast_path, f"{storage.MPOX_OUTPUT}/mpox_forecast_path.csv", index=False)
     forecast_table
     return forecast_path, forecast_table
 
@@ -180,14 +176,14 @@ def _(forecast_path):
 
 
 @app.cell
-def _(ROOT, forecast_table, original, pd, rv):
+def _(forecast_table, original, pd, rv, storage):
     _orig = original[original["type"] == "forecast"]
     _orig_wide = _orig.pivot_table(index="jurisdiction", columns="method", values="predicted", aggfunc="first")
     _orig_wide.columns = [f"original_{_col}" for _col in _orig_wide.columns]
     _model_wide = forecast_table.pivot_table(index="jurisdiction", columns="model", values="median", aggfunc="first")
     _model_wide.columns = [f"{_col}_median" for _col in _model_wide.columns]
     comparison = _model_wide.join(_orig_wide, how="outer").sort_index()
-    comparison.to_csv(ROOT / "data" / "mpox" / "forecast_tabular" / "mpox_vs_original.csv")
+    storage.write_csv(comparison, f"{storage.MPOX_OUTPUT}/mpox_vs_original.csv")
 
     matched = comparison.dropna(subset=["timestral_median", "original_VAR_LASSO"])
     _gaps = {
