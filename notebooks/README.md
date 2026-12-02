@@ -36,6 +36,25 @@ marimo prints the URL (by default `http://localhost:2718`) and opens it in the b
 Useful options: `--port 2719` to pick another port, `--headless` to skip opening the browser.
 Stop the server with `Ctrl+C`.
 
+## Open the review notebooks in molab
+
+The review notebooks can be opened in [molab](https://molab.marimo.io), marimo's hosted
+notebook service, without a local install. The links load the version on the `master` branch
+on GitHub.
+
+| Notebook | molab |
+| --- | --- |
+| `ili_case/review_covid.py` | [Open in molab](https://molab.marimo.io/github/TheResilientCollective/tabular_forecasting/blob/master/notebooks/ili_case/review_covid.py) |
+| `ili_case/review_flu.py` | [Open in molab](https://molab.marimo.io/github/TheResilientCollective/tabular_forecasting/blob/master/notebooks/ili_case/review_flu.py) |
+| `ili_case/review_rsv.py` | [Open in molab](https://molab.marimo.io/github/TheResilientCollective/tabular_forecasting/blob/master/notebooks/ili_case/review_rsv.py) |
+| `ili_positivity/review_positivity.py` | [Open in molab](https://molab.marimo.io/github/TheResilientCollective/tabular_forecasting/blob/master/notebooks/ili_positivity/review_positivity.py) |
+| `mpox/review_mpox.py` | [Open in molab](https://molab.marimo.io/github/TheResilientCollective/tabular_forecasting/blob/master/notebooks/mpox/review_mpox.py) |
+| `mpox/review_mpox_regional.py` | [Open in molab](https://molab.marimo.io/github/TheResilientCollective/tabular_forecasting/blob/master/notebooks/mpox/review_mpox_regional.py) |
+
+The review notebooks import `review.py` and `storage.py` from the project root and rely on the
+dependencies in `pyproject.toml`. molab opens the notebook file on its own, so the cells may
+fail there until those modules and packages are available in the molab session.
+
 ## Notebooks
 
 The ILI notebooks are in `notebooks/ili_case/` and the mpox notebooks are in `notebooks/mpox/`.
