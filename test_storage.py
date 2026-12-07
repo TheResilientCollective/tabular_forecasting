@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import io
-import json
 
 import pandas as pd
 import pytest
@@ -62,20 +61,11 @@ def test_write_csv_round_trip(fake, monkeypatch):
     pd.testing.assert_frame_equal(storage.read_csv("out/x.csv"), frame)
 
 
-def test_read_mpox_history_from_geojson(fake):
-    features = [
-        {
-            "type": "Feature",
-            "geometry": None,
-            "properties": {
-                "Jurisdiction": "California",
-                "date_week_start": "2026-11-08",
-                "Cases": 3,
-                "Week_Type": "Preliminary_1",
-            },
-        }
-    ]
-    fake.objects[storage.MPOX_INPUT] = json.dumps({"type": "FeatureCollection", "features": features}).encode()
+def test_read_mpox_history_from_csv(fake):
+    fake.objects[storage.MPOX_INPUT] = (
+        b"Jurisdiction,date_week_start,Cases,Week_Type,Extra\n"
+        b"California,2026-11-08,3,Preliminary_1,x\n"
+    )
     frame = storage.read_mpox_history()
     assert list(frame.columns) == ["Jurisdiction", "date_week_start", "Cases", "Week_Type"]
     assert frame["date_week_start"].iloc[0] == pd.Timestamp("2026-11-08")

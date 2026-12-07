@@ -30,8 +30,9 @@ def _(mo):
     # Mpox: zero-shot forecasts with Timestral, TimesFM 3.0 and TabPFN-TS
 
     Weekly mpox case counts per US jurisdiction, forecast univariately up to the target week of
-    the original forecast (NAIVE, AR_LASSO, VAR_LASSO). Series end on different weeks, so the
-    horizon is one week for most jurisdictions and two for California. Models are scored on a
+    the original forecast (NAIVE, AR_LASSO, VAR_LASSO). Observations from the target week onwards
+    are dropped, and series that end more than eight weeks before it are skipped and listed as
+    stale. Series end on different weeks, so the horizon varies by jurisdiction. Models are scored on a
     rolling-origin backtest per horizon. The original forecast has no observed target week, so
     the comparison with it measures agreement only, not accuracy, and covers the jurisdictions
     present in both.
@@ -57,8 +58,14 @@ def _(pd, storage):
     target_week = original.loc[original["type"] == "forecast", "epiweek_start"].max()
 
     series = {}
-    for _name, _group in history_raw.sort_values("date_week_start").groupby("Jurisdiction"):
-        series[_name] = _group.set_index("date_week_start")["Cases"].astype(float)
+    stale_series = {}
+    _history = history_raw[history_raw["date_week_start"] < target_week].sort_values("date_week_start")
+    for _name, _group in _history.groupby("Jurisdiction"):
+        _values = _group.set_index("date_week_start")["Cases"].astype(float)
+        if (target_week - _values.index.max()).days > 8 * 7:
+            stale_series[_name] = _values.index.max().strftime("%Y-%m-%d")
+            continue
+        series[_name] = _values
 
     horizons = {_name: (target_week - _values.index.max()).days // 7 for _name, _values in series.items()}
     assert min(horizons.values()) >= 1
@@ -67,7 +74,7 @@ def _(pd, storage):
     recent_start = target_week - pd.Timedelta(weeks=8)
     recent = history_raw[history_raw["date_week_start"] >= recent_start]
     preliminary_share = recent["Week_Type"].str.startswith("Preliminary").mean()
-    return EXTRA_WEEKS, horizons, original, series, target_week
+    return EXTRA_WEEKS, horizons, original, series, stale_series, target_week
 
 
 @app.cell

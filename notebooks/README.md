@@ -84,7 +84,7 @@ folder. The paths are defined in `storage.py`.
 | --- | --- | --- | --- |
 | ILI cases, hospital admissions, Rt | `latest/sandiego_epidemiology_ili/processed_by_disease/` | `latest/sandiego_epidemiology_ili/forecast/` | `latest/sandiego_epidemiology_ili/forecast_tabular/` |
 | Test positivity | `latest/sandiego_epidemiology_testing_v2/validated_epi_schema/` | none | `latest/sandiego_epidemiology_testing_v2/forecast_tabular/` |
-| Mpox | `pathogens/mpox/aggregated/mpox_aggregated_geo.geojson` | `latest/pathogens/mpox/forecast/` | `latest/pathogens/mpox/forecast_tabular/` |
+| Mpox | `latest/pathogens/mpox/aggregated/mpox_aggregated.csv` | `latest/pathogens/mpox/forecast/` | `latest/pathogens/mpox/forecast_tabular/` |
 
 Reading is anonymous. Writing needs `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, either
 exported in the shell or as lines in the `.env` file in the project root (see `.env_example`).

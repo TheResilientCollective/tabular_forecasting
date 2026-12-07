@@ -20,25 +20,23 @@ def _():
     import forecasting as fc
     import storage
 
-    return fc, mo, np, pd, plt, storage
+    return fc, mo, pd, plt, storage
 
 
 @app.cell
 def _(mo):
-    mo.md(
-        """
-# ILI test positivity: zero-shot forecasts with Timestral, TimesFM 3.0 and TabPFN-TS
+    mo.md("""
+    # ILI test positivity: zero-shot forecasts with Timestral, TimesFM 3.0 and TabPFN-TS
 
-Univariate, zero-shot forecasts of weekly test positivity for COVID, flu and RSV in San Diego.
-The series is the `rate` of the `tests` metric in the testing input files, which is the positive
-fraction of tests each week (2023-07-08 to 2026-10-24, 173 weeks per disease).
+    Univariate, zero-shot forecasts of weekly test positivity for COVID, flu and RSV in San Diego.
+    The series is the `rate` of the `tests` metric in the testing input files, which is the positive
+    fraction of tests each week (2023-07-08 to 2026-10-24, 173 weeks per disease).
 
-The models forecast four weeks ahead, the same one-month horizon as the ILI case forecasts.
-There is no original forecast for positivity, so the results are compared only with the naive and
-seasonal-naive baselines. TabPFN-TS runs the local TabPFN-3.5 weights and needs `TABPFN_TOKEN`
-(environment or `.env`).
-"""
-    )
+    The models forecast four weeks ahead, the same one-month horizon as the ILI case forecasts.
+    There is no original forecast for positivity, so the results are compared only with the naive and
+    seasonal-naive baselines. TabPFN-TS runs the local TabPFN-3.5 weights and needs `TABPFN_TOKEN`
+    (environment or `.env`).
+    """)
     return
 
 
@@ -92,7 +90,17 @@ def _(DISEASES, fc, history, horizon, predictors, storage):
 
 
 @app.cell
-def _(DISEASES, future_weeks, fc, history, horizon, last_week, pd, predictors, storage):
+def _(
+    DISEASES,
+    fc,
+    future_weeks,
+    history,
+    horizon,
+    last_week,
+    pd,
+    predictors,
+    storage,
+):
     arrays = [history[_disease].to_numpy() for _disease in DISEASES]
     ends = [last_week[_disease] for _disease in DISEASES]
 

@@ -32,9 +32,8 @@ def _(mo):
     seasonal-naive baselines. TabPFN-TS runs the local TabPFN-3.5 weights and needs `TABPFN_TOKEN`
     (environment or `.env`).
 
-    The input file `mpox_aggregated_geo.csv` only has states, so the city and county series are
-    taken from the observation rows of the original forecast file `mpox_case_reports.csv`
-    (California is identical in both files).
+    The regional series are read from the observation rows of the original forecast file
+    `mpox_case_reports.csv`, not from the aggregated mpox input (California is identical in both).
 
     Two parts:
 

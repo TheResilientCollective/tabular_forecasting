@@ -1,3 +1,8 @@
-**/__marimo__/
+**/__marimo__/*
+!**/__marimo__/session/
+**/__marimo__/session/*
+!/notebooks/ili_case/__marimo__/session/review_*.py.json
+!/notebooks/ili_positivity/__marimo__/session/review_*.py.json
+!/notebooks/mpox/__marimo__/session/review_*.py.json
 .env
 .env.*

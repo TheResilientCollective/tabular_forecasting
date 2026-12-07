@@ -5,7 +5,6 @@ import os
 from functools import lru_cache
 
 import boto3
-import ijson
 import pandas as pd
 from botocore import UNSIGNED
 from botocore.config import Config
@@ -24,7 +23,7 @@ ILI_OUTPUT = f"{ILI_PREFIX}/forecast_tabular"
 POSITIVITY_PREFIX = "latest/sandiego_epidemiology_testing_v2"
 POSITIVITY_INPUT = f"{POSITIVITY_PREFIX}/validated_epi_schema"
 POSITIVITY_OUTPUT = f"{POSITIVITY_PREFIX}/forecast_tabular"
-MPOX_INPUT = "pathogens/mpox/aggregated/mpox_aggregated_geo.geojson"
+MPOX_INPUT = "latest/pathogens/mpox/aggregated/mpox_aggregated.csv"
 MPOX_ORIGINAL = "latest/pathogens/mpox/forecast"
 MPOX_OUTPUT = "latest/pathogens/mpox/forecast_tabular"
 
@@ -85,17 +84,7 @@ def write_csv(frame: pd.DataFrame, key: str, **kwargs) -> None:
 
 @lru_cache(maxsize=1)
 def read_mpox_history() -> pd.DataFrame:
-    rows = []
-    with _open(MPOX_INPUT) as body:
-        for properties in ijson.items(body, "features.item.properties"):
-            rows.append(
-                {
-                    "Jurisdiction": properties["Jurisdiction"],
-                    "date_week_start": properties["date_week_start"],
-                    "Cases": float(properties["Cases"]),
-                    "Week_Type": properties["Week_Type"],
-                }
-            )
-    frame = pd.DataFrame(rows, columns=["Jurisdiction", "date_week_start", "Cases", "Week_Type"])
+    frame = read_csv(MPOX_INPUT, usecols=["Jurisdiction", "date_week_start", "Cases", "Week_Type"])
+    frame["Cases"] = frame["Cases"].astype(float)
     frame["date_week_start"] = pd.to_datetime(frame["date_week_start"])
     return frame
